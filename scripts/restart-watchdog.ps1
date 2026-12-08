@@ -52,6 +52,36 @@ function Write-Result([hashtable]$r) {
   }
 }
 
+function Get-NodeArgList([string]$json) {
+  $out = @()
+  if (-not $json) { return $out }
+  $parsed = $null
+  try {
+    $parsed = ConvertFrom-Json -InputObject $json
+  } catch {
+    W "node args json invalid: $_"
+    return $out
+  }
+  if ($null -eq $parsed) { return $out }
+  $isArray = $false
+  if ($parsed -is [System.Array]) { $isArray = $true }
+  if ($isArray) {
+    foreach ($item in $parsed) { if ($null -ne $item) { $out += [string]$item } }
+  } else {
+    $out += [string]$parsed
+  }
+  if ($out.Count -eq 1 -and $out[0].Contains(' ')) {
+    $split = @($out[0] -split '\s+' | Where-Object { $_ -ne '' })
+    if ($split.Count -gt 1) { $out = $split }
+  }
+  return $out
+}
+
+function Get-NodeArgSummary([string[]]$list) {
+  if (-not $list) { return '' }
+  return (@($list | ForEach-Object { '"' + $_ + '"' }) -join ' ')
+}
+
 function Start-Reload {
   if ($script:relaunchCount -gt 0) {
     $prevOut = Tail $outLog 20
@@ -59,10 +89,10 @@ function Start-Reload {
     if ($prevOut) { W "previous relaunch stdout: $prevOut" }
     if ($prevErr) { W "previous relaunch stderr: $prevErr" }
   }
-  if ($nodeFile -and $nodeArgsJson) {
+  if ($nodeFile -and $script:nodeArgList -and $script:nodeArgList.Count -ge 1) {
     try {
-      $nodeArgs = @($nodeArgsJson | ConvertFrom-Json)
-      $quoted = @($nodeArgs | ForEach-Object { '"' + $_.Replace('"', '\"') + '"' })
+      $nodeArgs = $script:nodeArgList
+      $quoted = @($nodeArgs | ForEach-Object { '"' + ([string]$_).Replace('"', '\"') + '"' })
       $startArgs = @{
         FilePath = $nodeFile
         ArgumentList = $quoted
@@ -99,6 +129,38 @@ function Start-Reload {
 
 $started = (Get-Date).ToString('o')
 W 'watchdog-start'
+$script:nodeArgList = @(Get-NodeArgList $nodeArgsJson)
+if ($nodeFile -and $script:nodeArgList.Count -lt 1) {
+  W "node args unusable (count=0) - falling back to launcher"
+  $nodeFile = ''
+}
+if (-not $nodeFile -and -not $launcher) {
+  $err = 'no usable relaunch command (node args empty and no launcher) - refusing to kill the running service'
+  W $err
+  Write-Result @{
+    startedAt = (Get-Date).ToString('o')
+    port = $port
+    pid = $targetPid
+    recovered = $false
+    recoveredAt = $null
+    recoveredBy = $null
+    attempts = 0
+    relaunches = 0
+    processExits = 0
+    listening = $false
+    mounted = $false
+    error = $err
+    note = ''
+    relaunchPid = 0
+    relaunchLog = $outLog
+    relaunchErrLog = $errLog
+    outputTail = ''
+    waitSec = $waitSec
+    maxWaitSec = $maxWaitSec
+  }
+  exit 1
+}
+W "relaunch plan file=$nodeFile args=$(Get-NodeArgSummary $script:nodeArgList) launcher=$launcher"
 Write-Result @{
   startedAt = $started
   port = $port

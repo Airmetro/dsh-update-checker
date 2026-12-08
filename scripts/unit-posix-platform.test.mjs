@@ -47,17 +47,25 @@ test('buildPortProbeFallback: lsof keeps the port, win32 has no fallback', () =>
   assert.equal(buildPortProbeFallback('win32', 3080), null);
 });
 
-test('buildWorkerSpawn: win32 keeps powershell Start-Process, posix spawns node detached', () => {
-  const win = buildWorkerSpawn('win32', 'C:\\nodejs\\node.exe', 'C:\\x\\main-update-worker.mjs');
-  assert.equal(win.file, POWERSHELL_EXE);
-  assert.equal(win.detached, false);
-  assert.ok(win.args.join(' ').includes('Start-Process'));
+test('buildWorkerSpawn: 两个平台都直接 spawn node + 脚本路径（issue #42：路径含空格不再被 PowerShell 拼接截断）', () => {
+  const spaced = 'C:\\Users\\John Smith\\.dsh\\profiles\\web\\node_modules\\dsh-update-checker\\scripts\\main-update-worker.mjs';
+  const win = buildWorkerSpawn('win32', 'C:\\nodejs\\node.exe', spaced);
+  assert.equal(win.file, 'C:\\nodejs\\node.exe');
+  assert.deepEqual(win.args, [spaced]);
+  assert.equal(win.detached, true);
+  assert.ok(win.fallback, 'win32 保留 PowerShell 兜底');
+  assert.equal(win.fallback.file, POWERSHELL_EXE);
+  assert.ok(win.fallback.args.join(' ').includes('Start-Process'));
+  const inner = win.fallback.args[win.fallback.args.length - 1];
+  assert.ok(inner.includes('"C:\\Users\\John Smith\\'), '兜底命令里的脚本路径必须自带引号');
+  assert.ok(inner.includes("-ArgumentList \"'\"") || /-ArgumentList\s+'"/.test(inner) || inner.includes(`-ArgumentList '"`), '参数元素以带引号的元素传入');
 
   for (const plat of ['linux', 'darwin']) {
     const posix = buildWorkerSpawn(plat, '/usr/bin/node', '/srv/scripts/main-update-worker.mjs');
     assert.equal(posix.file, '/usr/bin/node');
     assert.deepEqual(posix.args, ['/srv/scripts/main-update-worker.mjs']);
     assert.equal(posix.detached, true);
+    assert.equal(posix.fallback, undefined, 'posix 不需要 PowerShell 兜底');
   }
 });
 

@@ -83,7 +83,7 @@ function renderSettings(payload) {
       return () => {};
     },
   };
-  const states = [null, payload, null, null, false, null, [], 0, [], 0, null, null, "", false, null];
+  const states = [null, payload, null, null, false, null, null, null, "", false, null];
   const exportsObj = captured.factory((id) => (id === "react" ? makeReact(states) : {}));
   exportsObj.apply(ctx);
   assert.ok(section, "settings section registered");

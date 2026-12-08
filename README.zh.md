@@ -4,6 +4,27 @@
 
 面向 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) Web GUI 的常驻 Cordis 插件：**自动检查 DeepSeek Harness 主程序与已安装第三方插件的新版本**（原独立的 `dsh-plugin-checker` 已在 v1.1.0 合并进来），向用户提示，并支持一键更新（带成功/失败反馈）。
 
+## 📌 最终版本 —— v1.8.0 是本仓库发布的最后一个版本
+
+**官方已经发布了 DeepSeek Harness 的更新插件，这个项目的历史使命到此完成。** v1.8.0 把这里还能修的 open issue 全部修完；此后这个仓库不再发布新版本。
+
+**仓库继续开放 —— 不归档、不删除、不上锁。** issue、release、完整的提交历史与代码都留在这里，非常欢迎你 **fork、阅读、学习，或者在此基础上继续做**。许可证仍是 MIT，已发布的每个版本也都留在 npm 上。
+
+### 来时路
+
+- **115 天、34 个版本** —— 第一个版本 `v1.3.2` 发布于 2026-08-15，最后一个是 `v1.8.0`；累计 **44 个 issue**，已解决 34 个，剩下这 10 个写在下面，并且**故意保持 open**，留作公开记录。
+- **23 个 star、5 个 fork、npm 每月约 5700 次下载**，从第一天起就被 DSH 插件市场收录（[awesome-dsh-plugin.com](https://awesome-dsh-plugin.com/p/Airmetro/dsh-update-checker/)）—— 大多数人正是这样找到它的：`dsh plugin --profile web add dsh-update-checker`。
+- **我们一起啃下来的东西** —— 对主程序和每一个第三方插件做双源（npm + GitHub）semver 检查；主程序一键更新，前面挡着 dry-run 预演、整树快照备份、弱网下的 tarball 闭包兜底、安装后完整性校验和离线回滚；重启看门狗不是"端口有人应答"就算成功，而是要求**新实例**应答；插件更新会同时写进 profile 清单**和**锁文件，所以重装不会再悄悄退回旧版；能认得各种布局 —— pnpm `isolated`、每个 profile 独立 `node_modules`、`npm -g`、npx 缓存、共用结点 —— 外加 Electron 桌面端宿主；客户端中英双语。
+
+### 感谢
+
+- **代码被合进本仓库的贡献者**：@zhifengjiang（PR #6 —— 把插件更新持久化进 profile 清单与锁文件，v1.4.6 发布）、@louishzwang（PR #12 —— 客户端按钮改用宿主主题变量）、@jagaliano（PR #23 / #24 —— 注册 UI 翻译前等待 locale 服务；不支持的 POSIX 主程序更新立即失败）、@xJaroslav69（PR #26 —— 各 profile 独立 `node_modules` 布局下的插件更新持久化）、@jimwong8（PR #19 —— Linux/macOS 的 worker、服务探测与重启看门狗，v1.5、v1.6 的形状来自这里）。
+- **这一版背后的报告者**：@asllyj（#41、#46）、@IvanGubarev（#42）、@1617604808（#43）、@2424830124（#44）、@1dylle（#45）、@frozen-parrot（#47、#48、#49 —— "路径含空格"三连与 `findDeployRoot()` 返回 null）、@JhanSu（#50）。
+- **一路提过 issue 的每一位** —— @Fantasymax、@KannaKuron、@BrainZombie、@Lesliezyh、@AbcdefgXW、@alexchenzl、@lengduan、@yelu242413、@oceanazhen-pixel、@YongHangPu、@whiteS18、@bululuburuarua666、@SunYueM、@Romanso82、@Jeffreyone、@WwW7olFWwW、@maozhuoshushu、@yaozoo、@Double-Mountain、@Helamon，以及在插件页面反馈而没有在 GitHub 留名的所有人。这份代码里大半的布局处理，都是因为你们从我们根本复现不了的机器上把日志发了过来。
+- **插件市场** —— [awesome-dsh-plugin.com](https://awesome-dsh-plugin.com/p/Airmetro/dsh-update-checker/) 自 2026-08-15 起收录了这个插件（连截图页都是）。
+
+感谢这几个月的日志、补丁、耐心和犀利的 bug 报告。English version: [README.md](README.md)。
+
 ## 功能特性
 
 - **完整更新生命周期** — 检查、备份、更新、回滚、重启，一个插件全部完成。
@@ -136,6 +157,17 @@ New-Item -ItemType Junction `
 
 ## 更新日志
 
+- **v1.8.0** — 最后一个版本：10 个 open issue 一次修完，其中 4 个属于"静默失败"这一类（issue #41–#50）：
+  - **Windows 路径带空格不再让更新无声卡死（issue #42、#49）。** 更新 worker 原来经 PowerShell 的 `Start-Process -ArgumentList '<路径>'` 启动，而这个字符串会被**原样拼进**子进程命令行、**不加引号**：在 `C:\Users\John Smith\.dsh\…` 下 node 只收到 `C:\Users\John`，立刻 `MODULE_NOT_FOUND` 退出；偏偏 `stdio: "ignore"` 把唯一的证据丢掉了，界面上就是"备份 8% 永远不动"。现在两个平台都**直接** `spawn(node, [scriptPath])`（`detached`，不再经过任何 shell 字符串拼接，路径不可能被拆错），PowerShell 仅作为带引号的兜底；`/restart` 里同一处缺陷（`-File '<路径>'`）也改为让路径自带引号。坏 worker 也不会再被当成慢 worker：stderr 写入 `$DSH_HOME/dsh-update-checker-worker.err.log`、`main-update-worker-exit` 记录退出码/信号、worker 启动第一件事就写一条 `start` 进度；25 秒内没有任何 worker 接管，宿主就写 `phase: "error"`（`E_WORKER_START`）、附上捕获到的 stderr 并**清掉锁**，而不是把界面冻在那里。
+  - **`/restart` 不再谎称"已排定重启"（issue #49）。** `restartScheduled = true` 原来在 `findDeployRoot()` **之前**置位，于是 500 早退把标志留下，接下来 3 分钟对着一次压根不存在过的重启回 `409 restart already scheduled`。现在只在校验通过后才占位，409 带 `code: "E_RESTART_PENDING"` 与 `since`/`elapsedMs`，并且看门狗写出结果（`restart-result.json`）后立刻解除该窗口。
+  - **pnpm `isolated` / 各 profile 独立安装能重新找回部署根（issue #48）。** `findDeployRoot()` 原来只探 `PROFILE_NODE_MODULES`，而插件装在 `profiles/desktop/node_modules` 时那个目录里根本没有 `@deepseek-ai/dsh`——于是 `/restart`、`/rollback` 一直 `500 deployment root not found`，`installed` 永远 `null`，npx 布局提示也从不出现。现在会再探**共用锚点** `$DSH_HOME/profiles/node_modules/@deepseek-ai/dsh`（结点指向真实部署），最后还有 `createRequire().resolve("@deepseek-ai/dsh/package.json")` + 三个 `..` 的兜底——完全不需要知道锚点长什么样；`npm -g` 的优先级未变。
+  - **`restart-watchdog.ps1` 不再把 node 参数数组压成一个（issue #47）。** PowerShell 5.1 里 `@($nodeArgsJson | ConvertFrom-Json)` 会套成"数组里装数组"，于是 `Start-Process -ArgumentList` 把 `…bin.js web --no-open --port 3080` 当成**一个**模块名传下去：看门狗先把宿主杀掉、再起不来，用同样错误的命令重试三次后服务彻底消失，而 `POST /restart` 早就回了 200。现在 `Get-NodeArgList` 保留数组（最后一层兜底会把被空白拼成一条的字符串重新切开），而且**先校验再杀进程**：拿不到可用的重启命令就拒绝停服务，并记下 `refusing to kill the running service`。
+  - **没有 feed 的 provider 不再是错误（issue #44、#45、#50）。** `provider: github` 的 `app-update.yml`（electron-builder 对 GitHub Releases 的默认写法）只有 `owner`/`repo`、**没有 `url`**，于是每次冷启动都弹"检查更新失败：desktop update source has no url"。现在 GitHub provider 会先做一次**尽力而为的推导**：`https://github.com/<owner>/<repo>/releases/latest/download/<latest(-mac|-linux).yml>`（测试/镜像可用 `DSH_UC_DESKTOP_GH_FEED_BASE` 覆盖），这样凡是**确实发布了** electron-updater 清单的第三方构建都能正常读到版本。清单不存在（或仓库私有，正如报告里那种情况）时，判为"桌面端自己管更新"（`E_DESKTOP_MANAGED`，带 `derived: true` 与失败 URL 作为证据，写 ops 日志 `main-update-desktop-managed`）并静默处理，不再当成检查失败；`provider: generic` 缺 url 仍然报 `E_DESKTOP_SOURCE`。灰度发布也照桌面端的口径处理：`parseDesktopFeed()` 读取 `stagingPercentage`/`stagingUserId`，新增的 `desktopStagingState()` 按 electron-updater 的算法用应用自己的 `.updaterId` 复算灰度桶（`%APPDATA%\<name>`、`~/Library/Application Support/<name>`、`~/.config/<name>`，可用 `DSH_UC_UPDATER_ID_PATH` 覆盖）——不在桶内的版本 `hasUpdate: false`，并给出 `pendingRollout`/`stagingPercentage`/`inRollout`/`stagingPercent`，不再出现"插件说有新版本、应用自己说已是最新"的矛盾横幅。`.updaterId` 缺失或两种算法结论不一致时保持保守（照旧提示）。
+  - **需要构建的源码包改为回落 npm，而不是直接失败（issue #41）。** 安装 GitHub 源码树会执行仓库根自己的生命周期脚本，而 `--omit=dev` 不会装它们的 devDependencies——`cc-safety-net` 就死在 `lefthook install`，而这个错误又不在回落名单里。现在根目录的 `preinstall`/`install`/`postinstall`/`prepare`/`prepublish(Only)` 会被判定为 `ENOBUILD`（"这份源码需要构建"），交给已有的 npm 回落（带降级保护）接住；`DSH_UC_GH_ALLOW_ROOT_SCRIPTS=1` 可显式关掉，命中时记 `plugin-update-gh-root-script`。
+  - **瞬时网络故障自动重试（issue #46）。** 暂存安装对 `ECONNRESET`/`ETIMEDOUT`/`EAI_AGAIN`/`ENOTFOUND`/`ERR_SOCKET_TIMEOUT`/socket hang up/invalid response body 做有界重试（2s / 5s / 15s，±15% 抖动，最多 4 次，`DSH_UC_INSTALL_RETRY_DELAYS` 可覆盖），并记 `plugin-install-retry`；`ENOBUILD`/`ETARGET`/证书类错误一律不重试。npm 另加 `--fetch-retries=3 --fetch-retry-maxtimeout=60000`。
+  - **"全部更新"不再一个卡住、后面全连坐（issue #43）。** 插件更新的单飞锁原来是个全局布尔 + 固定 600s 窗口，且只有正常路径才释放，于是**一个卡住的安装**会让排队的每个插件都吃 10 分钟 `409 plugin update already running`。现在是**90 秒心跳租约**（每 15s 续约）：409 带 `code: "EPLUGINBUSY"` 与 `running: {name, kind, since, elapsedMs, leaseMs}`，无心跳的陈旧租约自动失效，`/plugins.json` 增加 `updating` 让重开的面板仍知道谁在跑，每条退出路径都释放租约。前端同时补齐：写请求 240s `AbortController` 超时、把 409/网络/5xx 视为可重试的有界重试（409 等 8s、其它 5s，界面显示"正在重试（第 n 次）"）、断连后先拉一次 `plugins.json` **核对**（目标版本其实已装上就报成功，而不是把 `Failed to fetch` 丢给用户），并把批量更新状态放进模块级 store + `sessionStorage`——关掉设置面板（或刷新页面）再打开会**恢复队列**，而不是假装没在更新。面板打开默认走 5 分钟缓存，只有点"重新检查"才强制回源。
+  - **测试**：`node --test "scripts/*.test.mjs"` **372** 项全过，新增 7 组：`unit-restart-args.test.mjs`（真的驱动 PowerShell 5.1：旧 `@(...)` 写法把 4 个参数压成 1 个、新解析器返回 5 个、杀进程前校验的顺序断言、整份脚本语法解析）、`integration-worker-spawn-space.test.mjs`（从 `…/John Smith/…` 启动 worker 并必须真的写出标记文件；带引号的 PowerShell 兜底被真实执行，路径含中文与双空格）、`integration-plugin-lease.test.mjs`（409 + `running` 明细、陈旧租约自愈、所有路径都释放、`/restart` 的 500 不再污染窗口）、`integration-deploy-root-shared.test.mjs`（结点锚点布局找到 npx 缓存部署根、`installed` 不再为 null、模块解析兜底）、`unit-desktop-managed.test.mjs`（`provider: github` → `E_DESKTOP_MANAGED`、generic 仍为 `E_DESKTOP_SOURCE`、灰度的桶内/桶外/未知三种判定）、`unit-gh-root-scripts.test.mjs`（`prepare` 识别、`ENOBUILD` 回落、逃生开关）、`unit-install-retry.test.mjs` 与 `unit-client-resilience.test.mjs`（重试矩阵与退避、不该重试的错误类别、前端超时/重试/状态恢复契约）。
+
 - **v1.7.3** — pnpm `isolated` 布局的 profile 不会再只剩插件自己一条（issue #40）：
   - **扫描根跑到 pnpm 存储区去了。** pnpm 默认 `isolated` 链接方式下，Node 会把本插件解析成真实路径（`…/profiles/web/node_modules/.pnpm/dsh-update-checker@1.7.2_react@18.3.1/node_modules/dsh-update-checker/lib`），于是"向上找第一个 `node_modules`"命中的是**存储区内部**的目录，`PROFILE_NODE_MODULES` / `PROFILES_ROOT` / `$DSH_HOME` 随之全错——`plugins.json` 只剩插件自己一条，而 profile 里其实有 14 个。现在 `resolveProfileNodeModules()` 会沿 `.pnpm`（包括 pnpm 自带的 `.pnpm/node_modules`）退回 profile 自己的 `node_modules`；插件装在 `profiles` 树之外（npm 全局）时，改用**正在运行的 profile**（`$DSH_PROFILE_DIR`、`profiles/$DSH_PROFILE`），而不是 node 安装目录。`DSH_UC_PROFILE_NODE_MODULES` 仍然完全覆盖，并已补进上面的文档。
   - **符号链接条目被静默跳过。** `scanInstalledPlugins()` 用 `Dirent.isDirectory()` 过滤，而符号链接/结点该值是 `false`，所有 pnpm 安装的插件在读取 `package.json` 之前就被丢掉了。现在会跟随链接（`lstat` + `stat`），插件目录仍是 profile 里的条目（更新替换的就是它），并显式跳过 `.pnpm` / `.bin` / 插件自己的临时目录；`link:` 形式的依赖（从源码目录链接进来的插件，例如本地预设 bundle）会被标记为本地链接并记入 `ignored` 并附原因，而不是变成一条红色的“获取失败”。
@@ -146,18 +178,6 @@ New-Item -ItemType Junction `
   - **`<channel>.yml` 只对 Windows 成立。** `desktopFeedUrl()` 只用通道名拼 electron-builder 的清单文件名，而 electron-builder 在 macOS 上写的是 `<channel>-mac.yml`、Linux 上是 `<channel>-linux.yml`——打包应用的 `app-update.yml` 给的是"按平台分的**目录**"，不是"按平台分的**文件名**"。于是 macOS 上插件请求 `…/feeds/mac-arm64/nightly.yml`（404），而该目录里真正存在的是 `…/feeds/mac-arm64/nightly-mac.yml`（200），导致 macOS 上**每一次**主程序检查都以 `status: "error"` / `desktop update feed HTTP 404` 收尾，设置页卡片显示 `latest: null`。对着线上更新源实测：`…/mac-arm64/nightly.yml` → 404、`…/mac-arm64/nightly-mac.yml` → 200、`…/win-x64/nightly.yml` → 200（Windows 仍是不带后缀的名字）、`…/win-x64/nightly-win.yml` → 404。
   - **文件名改由平台推导** —— `desktopFeedName(channel, platform)`（`darwin` → `-mac`、`linux` → `-linux`、其余平台不带后缀）驱动 `desktopFeedUrl(baseUrl, channel, platform)`；platform 与文件内其它平台辅助函数一样是可注入参数，任何平台的分支都能在任意机器上测。平台名 404 视为"文件名不匹配"，回退一次裸 `<channel>.yml`（其它状态码与网络错误照原样上报）；回退写入 ops 日志 `main-update-desktop-feed-fallback`，`status.json` 与设置页卡片显示的是**真正应答的那个 URL**。
   - **测试**：`node --test "scripts/*.test.mjs"` **306** 项全过，新增 `scripts/unit-desktop-feed-url.test.mjs`（各平台文件名与候选顺序、macOS 只读 `<channel>-mac.yml`、404 回退及其 ops 日志、Windows 单次请求、两个名字都失败时按主名字上报并带 `attempts`/`lastError`、500 不得回退、清单无 version、`DSH_UC_FEED_URL` 覆盖），`scripts/integration-desktop-host.test.mjs` 新增"真实 status.json 的第一次更新源请求必须是平台对应的文件名"断言。线上 macOS 更新源经真实代码路径读取：`version = 0.2.0-rc.2`、`feedUrl = …/feeds/mac-arm64/nightly-mac.yml`、下载地址 `…/bin/mac-arm64/deepseek-harness-0.2.0-rc.2-mac-arm64.zip`；同一份构建对 Windows 更新源仍请求 `…/feeds/win-x64/nightly.yml`。
-
-- **v1.7.1** — 插件现在能分辨自己跑在哪种宿主上，并针对桌面端（Electron）应用做适配，同时保留 web 端行为：
-  - **运行期平台判定。** `detectDesktopRuntime()` 依据 Electron 运行时、`process.argv` 里的 `dsh-desktop-host` 入口、`process.resourcesPath` 与已打包的 `app-update.yml` 判定宿主，所有状态响应新增 `platform` 与 `runtime` 块（`managedBy`、Electron 版本、应用根目录、resources/runtime 目录、更新源可用性、通道、更新源 URL）；测试可用 `DSH_UC_FORCE_PLATFORM` 强制覆盖。
-  - **桌面端内核版本改由应用自己的更新源决定。** "已安装" = 打包应用版本（`app.asar/package.json`，回退 `app.asar/dsh/package.json`）；"最新" = 由 `app-update.yml`（generic provider，`nightly`）解析出的 `<url>/<channel>.yml`，用一个零依赖解析器读取（能处理更新源里 `url: >-` 这类折叠标量块）。web 侧不变（仍走 npm/GitHub），桌面端此前"`installed: null`"的错报随之消失。
-  - **桌面端更新是"转交"，不是"代做"。** 桌面端 `POST /update` 返回 `409 E_DESKTOP_OWNED`，带 `action: "open-native-update"`、目标版本与通道，且既不写更新锁也不写进度记录——插件不能、也不该对签名应用内的 `app.asar` 做 npm 覆盖安装。`/rollback` 同理返回 `409`（打包内核没有插件管辖的备份）。
-  - **桌面端重启按设计走手动。** `/restart` 返回 `409 E_DESKTOP_RESTART_MANUAL` 并给出指引，而不是杀掉由 Electron 监管的 Host（托盘菜单 →「退出 DeepSeek Harness」→ 重新打开）；设置面板在原来"重启服务"的位置显示同一份指引。
-  - **桌面端包管理器。** 锁定文件同步优先使用应用自带的 pnpm（桌面端宿主 `argv[5]`，以 `Electron --expose-internals` + `ELECTRON_RUN_AS_NODE=1`、`DSH_DESKTOP_NODE_EXECUTABLE` 与自带 `runtime/bin` 前置 PATH 的方式启动），该调用失败时退回探测到的 pnpm；npm 维持原有解析逻辑，桌面端在找不到真实 Node 时用 Electron 可执行文件充当 Node。插件暂存安装仍优先用 npm，机器上没有 npm 时退回自带 pnpm（`pnpm add --dir` / `pnpm install --dir --prod`，构建脚本走 `pnpm rebuild`）。
-  - **客户端识别。** 覆盖层会识别 `dsh-app://` 来源与 `window.dshDesktop.updates`：桌面端把**打开更新窗口**作为主按钮（绝不显示 npm 安装按钮），订阅 Electron 更新状态在横幅里显示下载/校验/安装进度；web 端的 npm 确认与更新流程保持不变。设置区会显示桌面端运行时、通道与更新源，隐藏预发布开关与下载源选择，插件更新结果提示"重启桌面端应用后生效"。
-  - **挂载不再能把真实安装降级。** `ensurePluginMount()` 会把各 profile 里的插件副本换成指向"当前运行实例"的链接；此前它对"真实目录"是无条件替换的，于是某个 profile 里更新的真实副本（1.7.0）会被静默换成指向更旧共享副本（1.4.23）的链接。现在 `linkPackageIntoProfile()` 在替换真实目录前先比版本，目标更新即拒绝（`conflict: "downgrade"`，写进 mount 的 errors，磁盘不动）；相等或更新的源仍按原逻辑去重。
-  - **测试**：`node --test "scripts/*.test.mjs"` **293** 项全过，新增 `scripts/unit-desktop-runtime.test.mjs`（web/Electron/argv/强制覆盖各情形的判定、真实 `app-update.yml` 与更新源文本的解析、更新源 URL 拼接、pnpm 暂存参数）、`scripts/integration-desktop-host.test.mjs`（本地 HTTP 更新源 + 真实路由处理器：桌面端状态与版本、`E_DESKTOP_OWNED` 且不产生锁/进度文件、重启指引、回滚拒绝、`plugins.json` 带平台字段）、`scripts/integration-client-desktop.test.mjs`（用假 React 经模块加载器渲染真实覆盖层组件：桌面端渲染原生动作、`downloading` 状态渲染 42% 进度、web 端仍 POST `/update`）与 `scripts/integration-mount-guard.test.mjs`（旧源对新真实副本 → 拒绝且目标不变；新源对旧副本 → 照常去重；预发布目标仍算更新）。另外 `scripts/test-client-apply.mjs` 里有一条对 worker 进度的陈旧断言，在未改动的 1.7.0 上就已经失败；现改为校验 worker 各里程碑百分比单调不减。
-
-  - **已在真实环境验证** —— 本版本在真正的 Electron-as-node 进程内（`DeepSeek Harness.exe` 44.0.0 + 已安装应用的 `resources`）跑镜像 profile：**24/24** 项通过，包括从签名 `app.asar` 读出 `installed = 0.2.0-rc.2`、从 `https://download.deepseek.com/dsh-desk/feeds/win-x64/nightly.yml` 实时取到 `latest = 0.2.0-rc.2`、`channel = nightly`、`/update` → `409 E_DESKTOP_OWNED` 且不产生更新锁、进度记录或备份目录、`/restart` → `409 E_DESKTOP_RESTART_MANUAL` 并带指引、`/rollback` → `409`。同一份构建在普通 Node 进程里仍报 `platform: web`、`source: npm`，走原有 npm/部署树路径（9/9 项通过）。
 
 ## 开发
 

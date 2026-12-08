@@ -1283,6 +1283,7 @@ async function fail(msg, code, extra = {}) {
 
 async function main() {
   await opsLog({ op: "main-update-worker-start", target: TARGET, root: ROOT, backup: BACKUP, pid: process.pid });
+  await writeProgress({ phase: "start", label: "后台更新已启动，正在准备…", percent: 8, detail: null });
   const spec = `${PACKAGE}@${TARGET}`;
   const type = deployType(ROOT);
   const baseArgs = ["install"];
